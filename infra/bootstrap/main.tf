@@ -171,6 +171,16 @@ resource "azurerm_role_assignment" "deploy" {
   principal_id         = azurerm_user_assigned_identity.deploy[each.value.environment].principal_id
 }
 
+# Lets me set the hand-managed secrets (bot token, Telegram ID, API key) in each environment's
+# Key Vault. Being Owner manages the vaults but doesn't open the secrets inside them.
+resource "azurerm_role_assignment" "me_secrets" {
+  for_each = local.environments
+
+  scope                = azurerm_resource_group.stack[each.key].id
+  role_definition_name = "Key Vault Secrets Officer"
+  principal_id         = data.azurerm_client_config.current.object_id
+}
+
 # Images are built once and promoted, so only the first stage needs to push them.
 resource "azurerm_role_assignment" "dev_image_push" {
   scope                = azurerm_resource_group.stack["shared"].id
@@ -181,16 +191,17 @@ resource "azurerm_role_assignment" "dev_image_push" {
 resource "azurerm_consumption_budget_subscription" "monthly" {
   name            = "budget-danskhjaelp"
   subscription_id = data.azurerm_subscription.current.id
-  amount          = 30
+  amount          = var.budget_amount
   time_grain      = "Monthly"
 
   time_period {
     start_date = var.budget_start_date
   }
 
-  # Alerts at about $10, $20 and $30 of actual spend. Azure only takes whole percentages.
+  # The student credit is $100 a year, so about $8 a month. Alerts at 50, 80 and 100 percent
+  # of actual spend leave time to react before the credit runs out.
   dynamic "notification" {
-    for_each = [33, 67, 100]
+    for_each = [50, 80, 100]
 
     content {
       enabled        = true
