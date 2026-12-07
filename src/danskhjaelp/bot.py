@@ -4,76 +4,36 @@ from html import escape
 
 import anthropic
 from sqlalchemy import text as sql
-from sqlalchemy.ext.asyncio import async_sessionmaker
-from telegram import InlineKeyboardMarkup, LinkPreviewOptions, Update
+from telegram import Update
 from telegram.constants import ChatAction, ParseMode
 from telegram.ext import (
     Application,
     ApplicationHandlerStop,
     CallbackQueryHandler,
     CommandHandler,
-    ContextTypes,
     MessageHandler,
     TypeHandler,
     filters,
 )
 from telegram.request import BaseRequest
 
-from danskhjaelp import lookup
+from danskhjaelp import lesson, lookup
 from danskhjaelp.cards import card_buttons, render_card
-from danskhjaelp.dictionary import Dictionary, DictionaryError
-from danskhjaelp.observability import ErrorLog, ErrorReport, redact
+from danskhjaelp.chat import UNAVAILABLE, Context, Services, reply, services, with_ref
+from danskhjaelp.dictionary import DictionaryError
+from danskhjaelp.observability import redact
 
 log = logging.getLogger(__name__)
 
+__all__ = ["GREETING", "Services", "build_bot"]
+
 GREETING = (
     "Hej! Jeg er DanskHjælp. Send mig et ord, så forklarer jeg det og gemmer det til dig.\n\n"
-    'Tip: send ordet med sætningen, du så det i, fx: stort — "Det var et stort problem"'
+    'Tip: send ordet med sætningen, du så det i, fx: stort — "Det var et stort problem"\n\n'
+    "📸 Efter en lektion: send et foto af din ordliste, eller indsæt listen med ét ord pr. linje."
 )
-UNAVAILABLE = "Jeg kunne ikke slå det op lige nu. Prøv igen om lidt."
 FAILED = "⚠️ Noget gik galt."
 TOO_LONG = "Det er lidt langt. Send ét ord eller udtryk ad gangen (længere tekster kommer senere)."
-NO_PREVIEW = LinkPreviewOptions(is_disabled=True)
-
-Context = ContextTypes.DEFAULT_TYPE
-
-
-class Services:
-    def __init__(
-        self,
-        sessions: async_sessionmaker,  # type: ignore[type-arg]
-        dictionary: Dictionary,
-        errors: ErrorLog | None = None,
-        version: str = "dev",
-        migrations_head: str | None = None,
-    ) -> None:
-        self.sessions = sessions
-        self.dictionary = dictionary
-        self.errors = errors or ErrorLog()
-        self.version = version
-        self.migrations_head = migrations_head
-
-
-def services(context: Context) -> Services:
-    found: Services = context.application.bot_data["services"]
-    return found
-
-
-async def reply(
-    update: Update, text: str, reply_markup: InlineKeyboardMarkup | None = None
-) -> None:
-    chat = update.effective_chat
-    if chat:
-        await chat.send_message(
-            text,
-            parse_mode=ParseMode.HTML,
-            link_preview_options=NO_PREVIEW,
-            reply_markup=reply_markup,
-        )
-
-
-def with_ref(text: str, report: ErrorReport) -> str:
-    return f"{text} (ref <code>{report.ref}</code>)"
 
 
 async def start(update: Update, context: Context) -> None:
@@ -124,6 +84,13 @@ async def on_text(update: Update, context: Context) -> None:
     if not message or not message.text:
         return
     user_data = context.user_data if context.user_data is not None else {}
+    writing = user_data.pop(lesson.WRITE_KEY, None)
+    if writing is not None:
+        await lesson.on_written(update, context, *writing)
+        return
+    if lesson.is_list(message.text):
+        await lesson.start(update, context, text=message.text)
+        return
     fixing = user_data.pop("fixing", None)
     found = services(context)
     await message.chat.send_action(ChatAction.TYPING)
@@ -235,6 +202,8 @@ def build_bot(
     bot.add_handler(CommandHandler("start", start))
     bot.add_handler(CommandHandler("status", status))
     bot.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))
-    bot.add_handler(CallbackQueryHandler(on_button))
+    bot.add_handler(MessageHandler(filters.PHOTO | filters.Document.IMAGE, lesson.on_photo))
+    bot.add_handler(CallbackQueryHandler(lesson.on_button, pattern=r"^les:"))
+    bot.add_handler(CallbackQueryHandler(on_button, pattern=r"^(en|fix|ignore):"))
     bot.add_error_handler(on_error)
     return bot

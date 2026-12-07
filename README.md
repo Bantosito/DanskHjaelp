@@ -78,6 +78,13 @@ upload (photo / scan / text / question)
 | Grammar question (*"sin vs. hans?"*) | answer in DA + EN, saved as a note, optional quiz card |
 | Longer text / article | unknown words found, text saved as reading material |
 
+**Built: lesson word lists.** Send a photo of a handwritten lesson list, or paste a list
+(one word per line, 3+ lines). Claude reads the page once and marks lines it is unsure of.
+The bot shows an overview, then one tap per unsure line (pick a guess, write it, or skip),
+then optional tips about the notes. Known words come from the database; new ones are looked
+up in parallel with my own meaning as context. The lesson is saved as a `documents` row
+(type `lesson`) and every word is linked to it, so "📋 Se listen" shows the lesson again.
+
 ### 3. Quizzes (spaced repetition)
 - **Pings:** about every 2 hours, 08:00–20:00 (adjustable). Skipped if nothing is due; missed sessions don't pile up beyond a cap.
 - **Session:** ~8–12 mixed tasks, about 5 minutes.
