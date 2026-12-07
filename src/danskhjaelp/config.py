@@ -1,5 +1,6 @@
 from typing import Literal
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -23,3 +24,14 @@ class Settings(BaseSettings):
     database_admin_url: str | None = None
     app_db_role: str | None = None
     app_db_password: str | None = None
+
+    @field_validator("database_admin_url")
+    @classmethod
+    def use_psycopg_driver(cls, url: str | None) -> str | None:
+        """Accept the connection string as Neon shows it, which names no driver."""
+        if url is None:
+            return None
+        for prefix in ("postgresql://", "postgres://"):
+            if url.startswith(prefix):
+                return "postgresql+psycopg://" + url.removeprefix(prefix)
+        return url

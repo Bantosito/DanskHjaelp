@@ -24,7 +24,7 @@ locals {
 
   database_name = "danskhjaelp_${var.environment}"
   app_db_role   = "dh_${var.environment}"
-  database_host = "${local.shared.postgres_fqdn}:5432/${local.database_name}?sslmode=require"
+  database_host = "${var.database_host}:5432/${local.database_name}?sslmode=require"
 
   # Names of the Key Vault secrets the containers read, and the variable each one becomes.
   app_secrets = {
@@ -87,12 +87,14 @@ resource "time_sleep" "role_propagation" {
 }
 
 # Set by hand after creation. Write-only values stay out of Terraform state, and with a fixed
-# version Terraform never overwrites what was set.
+# version Terraform never overwrites what was set. database-admin-url is the Neon owner's
+# connection string for this environment's database.
 resource "azurerm_key_vault_secret" "manual" {
   for_each = {
     telegram-bot-token       = "0:placeholder"
     telegram-allowed-user-id = "0"
     anthropic-api-key        = "placeholder"
+    database-admin-url       = "placeholder"
   }
 
   name             = each.key
@@ -116,7 +118,6 @@ resource "azurerm_key_vault_secret" "generated" {
     telegram-webhook-secret = random_password.webhook_secret.result
     app-db-password         = random_password.app_db.result
     database-url            = "postgresql+psycopg://${local.app_db_role}:${random_password.app_db.result}@${local.database_host}"
-    database-admin-url      = "postgresql+psycopg://${local.shared.postgres_admin_login}:${local.shared.postgres_admin_password}@${local.database_host}"
   }
 
   name         = each.key
@@ -196,7 +197,7 @@ resource "azurerm_container_app" "bot" {
   depends_on = [time_sleep.role_propagation]
 }
 
-# Runs inside the VNet on every deploy, because the database can't be reached from outside it.
+# Runs on every deploy: sets up the app's database role, migrates, and registers the webhook.
 resource "azurerm_container_app_job" "release" {
   name                         = "caj-dh-${var.environment}-release"
   resource_group_name          = local.resource_group_name

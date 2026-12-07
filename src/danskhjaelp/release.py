@@ -10,8 +10,9 @@ from telegram import Bot, Update
 
 from danskhjaelp.config import Settings
 
-# Terraform seeds Key Vault with this until the real token is set by hand.
+# Terraform seeds Key Vault with these until the real values are set by hand.
 PLACEHOLDER_TOKEN_PREFIX = "0:"
+PLACEHOLDER_ADMIN_URL = "placeholder"
 
 
 def _execute(connection: Connection, statement: sql.Composed) -> None:
@@ -77,8 +78,11 @@ def main() -> None:
     settings = Settings()  # type: ignore[call-arg]
     if not (settings.database_admin_url and settings.app_db_role and settings.app_db_password):
         raise SystemExit("DATABASE_ADMIN_URL, APP_DB_ROLE and APP_DB_PASSWORD are required")
-    ensure_app_role(settings.database_admin_url, settings.app_db_role, settings.app_db_password)
-    run_migrations(settings.database_admin_url)
+    if settings.database_admin_url == PLACEHOLDER_ADMIN_URL:
+        print("Database admin URL not set yet, skipping database setup")
+    else:
+        ensure_app_role(settings.database_admin_url, settings.app_db_role, settings.app_db_password)
+        run_migrations(settings.database_admin_url)
     asyncio.run(register_webhook(settings))
 
 

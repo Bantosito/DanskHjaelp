@@ -24,3 +24,9 @@ variable "state_storage_account" {
   type        = string
   default     = "stdanskhjaelp0r64ub"
 }
+
+variable "database_host" {
+  description = "Direct (not pooled) host of the Neon Postgres project. Not secret. Dev and prod are separate databases on it."
+  type        = string
+  default     = "ep-rapid-mountain-bgg28cdm.c-9.eu-central-1.aws.neon.tech"
+}
