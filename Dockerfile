@@ -12,6 +12,9 @@ COPY --from=build /app/.venv ./.venv
 COPY alembic.ini ./
 COPY migrations ./migrations
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
+# Set by the pipeline to the git commit, shown by /status.
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
 USER app
 EXPOSE 8000
 CMD ["uvicorn", "danskhjaelp.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]

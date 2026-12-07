@@ -49,7 +49,8 @@ jobs:
         run: |
           registry=$(terraform output -raw registry_login_server)
           az acr login --name "$(terraform output -raw registry_name)"
-          docker build -t "$registry/danskhjaelp:$GITHUB_SHA" "$GITHUB_WORKSPACE"
+          docker build --build-arg APP_VERSION="$GITHUB_SHA" \
+            -t "$registry/danskhjaelp:$GITHUB_SHA" "$GITHUB_WORKSPACE"
           docker push "$registry/danskhjaelp:$GITHUB_SHA"
           # Pinned by digest, so prod runs exactly the image dev tested.
           digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$registry/danskhjaelp:$GITHUB_SHA")

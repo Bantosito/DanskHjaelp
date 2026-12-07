@@ -197,6 +197,13 @@ In Azure, secrets live in Key Vault and are set directly with the `az` CLI. For 
 
 ---
 
+## Debugging
+
+- **The bot never stays silent.** Any error gets a reply in Telegram: `⚠️ Noget gik galt. (ref a1b2c3)` with a one-line summary. The same ref is on every log line for that error.
+- **`/status`** in Telegram: version, database and migrations, whether Claude is reachable, and the last error.
+- **`scripts/logs dev`** follows the logs live. `scripts/logs dev ref a1b2c3` shows one error with its traceback, and `errors`, `release` and `recent` cover the rest.
+- Logs are one line per event and never contain secrets: the Telegram token and connection-string passwords are redacted, and request URLs aren't logged.
+
 ## Costs (estimate)
 
 | Item | Cost per month |

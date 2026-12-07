@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Read the bot's logs without writing Log Analytics queries.
+#
+#   scripts/logs dev              live: follow the bot as it runs
+#   scripts/logs dev errors       errors from the last 24 hours
+#   scripts/logs dev ref a1b2c3   everything logged for one error ref, traceback included
+#   scripts/logs dev release      the last release job's output
+#   scripts/logs dev recent       the bot's last hour, oldest first
+set -euo pipefail
+
+env=${1:-}
+mode=${2:-live}
+case "$env" in dev | prod) ;; *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;; esac
+
+group="rg-danskhjaelp-$env"
+app="ca-danskhjaelp-$env"
+job="caj-dh-$env-release"
+
+query() {
+  local workspace
+  workspace=$(az monitor log-analytics workspace list -g rg-danskhjaelp-shared \
+    --query "[0].customerId" -o tsv)
+  az monitor log-analytics query -w "$workspace" -o tsv --analytics-query "
+    ContainerAppConsoleLogs_CL
+    | where $1
+    | order by TimeGenerated asc
+    | project format_datetime(TimeGenerated, 'yyyy-MM-dd HH:mm:ss'), Log_s" |
+    cut -f1,2
+}
+
+case "$mode" in
+  live)
+    az containerapp logs show -g "$group" -n "$app" --follow --tail 50 --format text ;;
+  errors)
+    query "ContainerAppName_s == '$app' and TimeGenerated > ago(24h) and Log_s startswith 'ERROR' and Log_s !has ' | '" ;;
+  ref)
+    ref=${3:?usage: scripts/logs $env ref <ref>}
+    [[ "$ref" =~ ^[0-9a-f]{6}$ ]] || { echo "A ref is 6 hex characters, like a1b2c3"; exit 1; }
+    query "TimeGenerated > ago(30d) and Log_s has 'ref=$ref'" ;;
+  release)
+    query "(ContainerJobName_s == '$job' or ContainerAppName_s == '$job') and TimeGenerated > ago(24h)" ;;
+  recent)
+    query "ContainerAppName_s == '$app' and TimeGenerated > ago(1h)" ;;
+  *)
+    echo "Unknown mode: $mode"; exit 1 ;;
+esac

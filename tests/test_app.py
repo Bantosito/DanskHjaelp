@@ -150,3 +150,27 @@ def test_english_button(db_client: TestClient, telegram: FakeTelegram) -> None:
 def test_strangers_buttons_are_ignored(client: TestClient, telegram: FakeTelegram) -> None:
     client.post("/telegram/webhook", json=button_from(STRANGER, "ignore:1"), headers=HEADERS)
     assert telegram.calls == []
+
+
+def test_status_reports_each_part(client: TestClient, telegram: FakeTelegram) -> None:
+    client.post("/telegram/webhook", json=message_from(ME, "/status"), headers=HEADERS)
+    status = telegram.sent[-1]["text"]
+    assert "DanskHjælp</b> dev" in status
+    assert "❌ Database" in status
+    assert "✅ Claude: fake-model" in status
+    assert "Last error: none since start" in status
+
+
+def test_unexpected_error_is_reported_not_silent(
+    client: TestClient, telegram: FakeTelegram
+) -> None:
+    # No database here, so the lookup fails in a way no handler catches.
+    response = client.post("/telegram/webhook", json=message_from(ME, "stort"), headers=HEADERS)
+    assert response.status_code == 200
+    error = telegram.sent[-1]
+    assert error["chat_id"] == ME
+    assert error["text"].startswith("⚠️ Noget gik galt. (ref <code>")
+    assert "OperationalError" in error["text"]
+    client.post("/telegram/webhook", json=message_from(ME, "/status"), headers=HEADERS)
+    assert "Last error" in telegram.sent[-1]["text"]
+    assert "in message" in telegram.sent[-1]["text"]
