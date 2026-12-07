@@ -51,6 +51,13 @@ terraform apply
 
 `shared` and `app` are only applied by `.github/workflows/deploy.yml`. Every PR that touches `infra/` gets a plan posted as a comment, so changes are visible before they happen.
 
-The first deploy creates Key Vault with placeholder values for the Telegram token, my Telegram ID and the Anthropic API key. They are set by hand, so they never pass through this repo or Terraform state.
+The first deploy creates Key Vault with placeholder values for the Telegram token, my Telegram ID, the Anthropic API key and the database admin URL. They are set by hand, so they never pass through this repo or Terraform state.
+
+## Database
+
+Postgres runs on [Neon](https://neon.tech)'s free tier, not in Azure: Azure refused a B1ms Flexible Server for the student subscription in both Sweden Central and France Central (no capacity). One Neon project holds the `danskhjaelp_dev` and `danskhjaelp_prod` databases.
+
+- `database_host` in `app/variables.tf` is the project's host (not secret).
+- `database-admin-url` in each environment's Key Vault is the owner's connection string for that environment's database, copied from Neon's Connect dialog. The release job uses it to create the app's own limited role and run migrations; the app itself only gets that limited role.
 
 `infra/.trivyignore` lists the accepted security findings, each with its reason.

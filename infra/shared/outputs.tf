@@ -14,19 +14,6 @@ output "registry_login_server" {
   value = azurerm_container_registry.main.login_server
 }
 
-output "postgres_fqdn" {
-  value = azurerm_postgresql_flexible_server.main.fqdn
-}
-
-output "postgres_admin_login" {
-  value = azurerm_postgresql_flexible_server.main.administrator_login
-}
-
-output "postgres_admin_password" {
-  value     = random_password.postgres_admin.result
-  sensitive = true
-}
-
 output "location" {
   value = var.location
 }
