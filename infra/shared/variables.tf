@@ -11,7 +11,7 @@ variable "postgres_sku" {
 }
 
 variable "location" {
-  description = "Region for everything in this stack and the app stacks. Sweden Central refused Postgres and Container Apps for the student subscription, so this differs from the resource groups' region."
+  description = "Region for everything in this stack and the app stacks. Kept separate from the resource groups' region so it can move if a region refuses a resource."
   type        = string
-  default     = "francecentral"
+  default     = "swedencentral"
 }
