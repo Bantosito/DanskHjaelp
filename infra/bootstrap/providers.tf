@@ -16,8 +16,20 @@ terraform {
 provider "azurerm" {
   features {}
 
-  # Resource providers are registered once by hand (see infra/README.md), because the
-  # pipeline identities are deliberately not allowed to do it at subscription level.
+  # Switches on the Azure services this project uses, before planning. It needs rights on the
+  # whole subscription, so only this stack does it: it runs as me, once per subscription.
+  # The pipeline stacks keep "none", because their identities are deliberately not allowed to.
   resource_provider_registrations = "none"
-  storage_use_azuread             = true
+  resource_providers_to_register = [
+    "Microsoft.App",
+    "Microsoft.Consumption",
+    "Microsoft.ContainerRegistry",
+    "Microsoft.DBforPostgreSQL",
+    "Microsoft.KeyVault",
+    "Microsoft.ManagedIdentity",
+    "Microsoft.Network",
+    "Microsoft.OperationalInsights",
+    "Microsoft.Storage",
+  ]
+  storage_use_azuread = true
 }

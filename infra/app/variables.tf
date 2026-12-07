@@ -22,5 +22,5 @@ variable "min_replicas" {
 variable "state_storage_account" {
   description = "Where the shared stack's state lives."
   type        = string
-  default     = "stdanskhjaelp04191c"
+  default     = "stdanskhjaelp0r64ub"
 }

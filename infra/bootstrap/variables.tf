@@ -19,5 +19,11 @@ variable "budget_email" {
 variable "budget_start_date" {
   description = "First day of the first budget month. Azure requires the first of a month."
   type        = string
-  default     = "2026-11-01T00:00:00Z"
+  default     = "2026-12-01T00:00:00Z"
+}
+
+variable "budget_amount" {
+  description = "Monthly budget in USD. The Azure for Students credit is $100 a year."
+  type        = number
+  default     = 10
 }
