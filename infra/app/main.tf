@@ -19,7 +19,8 @@ data "azurerm_resource_group" "environment" {
 locals {
   shared              = data.terraform_remote_state.shared.outputs
   resource_group_name = data.azurerm_resource_group.environment.name
-  location            = data.azurerm_resource_group.environment.location
+  # Same region as the shared network and Container Apps environment.
+  location = local.shared.location
 
   database_name = "danskhjaelp_${var.environment}"
   app_db_role   = "dh_${var.environment}"
