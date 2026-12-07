@@ -1,9 +1,12 @@
 import asyncio
+import logging
 import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
 
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from fastapi import FastAPI, Header, HTTPException, Request, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -14,6 +17,18 @@ from danskhjaelp.bot import Services, build_bot
 from danskhjaelp.config import Settings
 from danskhjaelp.db import make_sessions
 from danskhjaelp.dictionary import ClaudeDictionary, Dictionary
+from danskhjaelp.observability import configure_logging
+
+log = logging.getLogger(__name__)
+
+
+def migrations_head() -> str | None:
+    """The newest migration in this image, so /status can tell if the database is behind."""
+    try:
+        return ScriptDirectory.from_config(Config("alembic.ini")).get_current_head()
+    except Exception:
+        log.warning("Could not read the migrations, /status won't compare versions")
+        return None
 
 
 def create_app(
@@ -21,6 +36,7 @@ def create_app(
     request: BaseRequest | None = None,
     dictionary: Dictionary | None = None,
 ) -> FastAPI:
+    configure_logging()
     settings = settings or Settings()  # type: ignore[call-arg]
     engine = create_async_engine(settings.database_url, pool_pre_ping=True)
     dictionary = dictionary or ClaudeDictionary(
@@ -29,7 +45,12 @@ def create_app(
     bot = build_bot(
         settings.telegram_bot_token,
         settings.telegram_allowed_user_id,
-        Services(make_sessions(engine), dictionary),
+        Services(
+            make_sessions(engine),
+            dictionary,
+            version=settings.app_version,
+            migrations_head=migrations_head(),
+        ),
         request,
     )
     bot_lock = asyncio.Lock()
@@ -51,6 +72,7 @@ def create_app(
         await engine.dispose()
 
     app = FastAPI(title="DanskHjælp", lifespan=lifespan)
+    log.info("started version=%s", settings.app_version)
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:

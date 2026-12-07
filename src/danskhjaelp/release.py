@@ -9,6 +9,7 @@ from sqlalchemy import Connection, create_engine, text
 from telegram import Bot, Update
 
 from danskhjaelp.config import Settings
+from danskhjaelp.observability import configure_logging
 
 # Terraform seeds Key Vault with these until the real values are set by hand.
 PLACEHOLDER_TOKEN_PREFIX = "0:"
@@ -75,6 +76,7 @@ async def register_webhook(settings: Settings) -> None:
 
 
 def main() -> None:
+    configure_logging()
     settings = Settings()  # type: ignore[call-arg]
     if not (settings.database_admin_url and settings.app_db_role and settings.app_db_password):
         raise SystemExit("DATABASE_ADMIN_URL, APP_DB_ROLE and APP_DB_PASSWORD are required")

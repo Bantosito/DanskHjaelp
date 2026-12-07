@@ -66,6 +66,9 @@ class FakeDictionary:
         self.explanations += 1
         return f"'{entry.lemma}' means {entry.meaning_en} & is common."
 
+    async def check(self) -> str:
+        return "fake-model"
+
 
 class FakeTelegram(BaseRequest):
     """Stands in for Telegram's servers and records what the bot sends."""

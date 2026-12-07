@@ -59,6 +59,10 @@ class Dictionary(Protocol):
 
     async def explain_in_english(self, entry: Entry) -> str: ...
 
+    async def check(self) -> str:
+        """Confirm the model can be reached, without paying for a request. Returns the model."""
+        ...
+
 
 SYSTEM = """You are the dictionary inside DanskHjælp, a Danish learning bot. The learner is an adult \
 at intermediate level (lavere mellemniveau) who knows English.
@@ -114,6 +118,11 @@ class ClaudeDictionary:
 
     async def look_up(self, text: str) -> Entry:
         return await self._parse(text, Entry)
+
+    async def check(self) -> str:
+        # Reading the model's details is free and fails the same way a lookup would on a bad key.
+        model = await self._client.models.retrieve(self._model)
+        return model.id
 
     async def correct(self, entry: Entry, correction: str) -> Correction:
         message = f"{CORRECTION}\n\nEntry:\n{entry.model_dump_json()}\n\nCorrection:\n{correction}"

@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     anthropic_model: str = "claude-opus-5-5"
     anthropic_effort: Literal["low", "medium", "high", "xhigh", "max"] = "low"
     public_url: str | None = None
+    # The git commit the image was built from, shown by /status.
+    app_version: str = "dev"
 
     # Only set for the release job, which manages the database.
     database_admin_url: str | None = None
