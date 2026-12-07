@@ -4,7 +4,7 @@ data "azurerm_resource_group" "shared" {
 
 locals {
   resource_group_name = data.azurerm_resource_group.shared.name
-  location            = data.azurerm_resource_group.shared.location
+  location            = var.location
 }
 
 # Registry and Postgres names are global across Azure, so they need a unique suffix.
