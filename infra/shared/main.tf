@@ -8,10 +8,16 @@ locals {
 }
 
 # Registry and Postgres names are global across Azure, so they need a unique suffix.
+# A new region gets a new suffix: Azure keeps a deleted or failed resource's name tied to its old
+# region for a while, so the same name can't be reused right away.
 resource "random_string" "suffix" {
   length  = 6
   upper   = false
   special = false
+
+  keepers = {
+    location = var.location
+  }
 }
 
 # Network. The database has no public address and is only reachable from inside this VNet.
@@ -127,7 +133,7 @@ resource "azurerm_container_registry" "main" {
 
 # Logs, capped so a logging loop can't run up a bill.
 resource "azurerm_log_analytics_workspace" "main" {
-  name                = "log-danskhjaelp"
+  name                = "log-danskhjaelp-${random_string.suffix.result}"
   resource_group_name = local.resource_group_name
   location            = local.location
   sku                 = "PerGB2018"
