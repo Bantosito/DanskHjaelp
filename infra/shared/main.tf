@@ -42,6 +42,12 @@ resource "azurerm_subnet" "apps" {
       actions = ["Microsoft.Network/virtualNetworks/subnets/join/action"]
     }
   }
+
+  lifecycle {
+    # A subnet lives inside the VNet, so a new VNet needs new subnets. Its ID doesn't include the
+    # region, so Terraform wouldn't notice on its own.
+    replace_triggered_by = [azurerm_virtual_network.main.id]
+  }
 }
 
 resource "azurerm_subnet" "postgres" {
@@ -59,6 +65,12 @@ resource "azurerm_subnet" "postgres" {
       name    = "Microsoft.DBforPostgreSQL/flexibleServers"
       actions = ["Microsoft.Network/virtualNetworks/subnets/join/action"]
     }
+  }
+
+  lifecycle {
+    # A subnet lives inside the VNet, so a new VNet needs new subnets. Its ID doesn't include the
+    # region, so Terraform wouldn't notice on its own.
+    replace_triggered_by = [azurerm_virtual_network.main.id]
   }
 }
 
