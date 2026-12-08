@@ -50,6 +50,11 @@ def buttons(message: dict[str, Any]) -> list[str]:
     return [b["callback_data"] for row in message["reply_markup"]["inline_keyboard"] for b in row]
 
 
+def words(dictionary: FakeDictionary) -> list[str]:
+    """The word each lookup asked about, without the learner's note after it."""
+    return [text.splitlines()[0] for text in dictionary.lookups]
+
+
 def tap(client: TestClient, data: str) -> None:
     response = client.post("/telegram/webhook", json=button_from(ME, data), headers=HEADERS)
     assert response.status_code == 200
@@ -77,7 +82,8 @@ def test_pasted_list_is_checked_then_imported(
     assert "er gemt!" in done
     assert "2 ord · 2 nye" in done
     # stort and stor share a base form, so it's looked up twice but saved once.
-    assert sorted(dictionary.lookups) == ["stolt", "stor", "stort"]
+    assert sorted(words(dictionary)) == ["stolt", "stor", "stort"]
+    assert "stolt\nThe learner's note: proud" in dictionary.lookups
 
     tap(db_client, "les:1:list")
     listing = edits(telegram)[-1]
@@ -109,7 +115,7 @@ def test_written_answer_replaces_the_guess(
     # The tips come next, as a new message.
     assert "tips om dine noter" in telegram.sent[-1]["text"]
     tap(db_client, "les:1:tips:0")
-    assert "stolt" in dictionary.lookups
+    assert "stolt" in words(dictionary)
 
 
 @pytest.mark.db
