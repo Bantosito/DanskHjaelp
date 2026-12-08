@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from datetime import datetime
 from typing import Any
 
@@ -5,10 +6,20 @@ import pytest
 from fastapi.testclient import TestClient
 
 from danskhjaelp.lesson import is_list, lesson_title, unsure
+from danskhjaelp.main import create_app
 from tests.conftest import FakeDictionary, FakeTelegram
-from tests.test_app import HEADERS, ME, button_from, message_from
+from tests.test_app import HEADERS, ME, button_from, make_settings, message_from
 
 PAGE = "stort - big\nstoit - proud\nstor - tall"
+
+
+@pytest.fixture
+def db_client(
+    telegram: FakeTelegram, dictionary: FakeDictionary, clean_database: str
+) -> Iterator[TestClient]:
+    settings = make_settings(clean_database)
+    with TestClient(create_app(settings, telegram, dictionary)) as test_client:
+        yield test_client
 
 
 def test_three_lines_make_a_list_two_do_not() -> None:
