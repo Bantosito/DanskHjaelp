@@ -14,7 +14,6 @@ from fsrs import Rating, Scheduler, State
 from sqlalchemy import func, select
 from sqlalchemy import update as sql_update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.constants import ParseMode
 
@@ -180,13 +179,13 @@ def short(text: str) -> str:
 async def ask(session: AsyncSession, quiz: Quiz) -> tuple[str, InlineKeyboardMarkup | None]:
     """Put the next task on screen, skipping cards that can't be asked, or end the round."""
     while quiz.position < len(quiz.card_ids):
-        card = await session.get(
-            Card, quiz.card_ids[quiz.position], options=[selectinload(Card.item)]
-        )
+        card = await session.get(Card, quiz.card_ids[quiz.position])
+        # Loaded by id, not through card.item: in async code a lazy load can't run.
+        item = await session.get(Item, card.item_id) if card is not None else None
         task = None
-        if card is not None and card.item.status != "ignoreret":
-            others = await distractors(session, card.item) if card.kind == "meaning" else []
-            task = tasks.build(card.kind, card.item, others)
+        if card is not None and item is not None and item.status != "ignoreret":
+            others = await distractors(session, item) if card.kind == "meaning" else []
+            task = tasks.build(card.kind, item, others)
         if card is None or task is None:
             # Not counted: the round just gets shorter.
             quiz.card_ids = [i for n, i in enumerate(quiz.card_ids) if n != quiz.position]
@@ -293,8 +292,9 @@ async def answer(
 
         at = now()
         asked = datetime.fromisoformat(task["asked_at"])
-        card = await session.get(Card, task["card_id"], options=[selectinload(Card.item)])
-        if card is not None:
+        card = await session.get(Card, task["card_id"])
+        item = await session.get(Item, card.item_id) if card is not None else None
+        if card is not None and item is not None:
             rating = RATINGS[check.result]
             schedule(card, rating, at)
             session.add(
@@ -307,7 +307,7 @@ async def answer(
                 )
             )
             await session.flush()
-            await update_status(session, card.item, rating)
+            await update_status(session, item, rating)
 
         if check.result != "wrong":
             quiz.score += 1
