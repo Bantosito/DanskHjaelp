@@ -70,7 +70,28 @@ resource "azurerm_log_analytics_workspace" "main" {
 }
 
 # Where the apps and jobs run. A consumption-only environment has no base fee.
+# It runs on Azure's own network: the database is Neon, reached over the internet, so a network
+# of my own only added a load balancer and a public IP to pay for.
 resource "azurerm_container_app_environment" "main" {
+  name                       = "cae-danskhjaelp-managed"
+  resource_group_name        = local.resource_group_name
+  location                   = local.location
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.main.id
+
+  workload_profile {
+    name                  = "Consumption"
+    workload_profile_type = "Consumption"
+  }
+}
+
+# The old environment, inside my own network (needed for Azure Postgres, which is gone). The app
+# stack moves the bot out of it first; the next change deletes it with the network.
+moved {
+  from = azurerm_container_app_environment.main
+  to   = azurerm_container_app_environment.legacy
+}
+
+resource "azurerm_container_app_environment" "legacy" {
   name                       = "cae-danskhjaelp"
   resource_group_name        = local.resource_group_name
   location                   = local.location
