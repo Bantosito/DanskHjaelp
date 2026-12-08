@@ -8,7 +8,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from telegram.request import BaseRequest, RequestData
 
-from danskhjaelp.dictionary import Correction, Entry
+from danskhjaelp.dictionary import Correction, Entry, ImageType, PageLine, PageReading
 from danskhjaelp.release import run_migrations
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
@@ -46,14 +46,47 @@ class FakeDictionary:
     """Answers from a fixed table and counts calls, so tests can see when the model was asked."""
 
     def __init__(self) -> None:
-        self.entries = {"stort": STOR, "stor": STOR, "proud": STOLT}
+        self.entries = {"stort": STOR, "stor": STOR, "proud": STOLT, "stolt": STOLT}
         self.lookups: list[str] = []
         self.explanations = 0
         self.accept_corrections = True
+        self.pages: list[bytes | str] = []
+        # Like the page from a real lesson: one clear line, one unclear, one note that's off.
+        self.reading = PageReading(
+            lines=[
+                PageLine(
+                    written="stort",
+                    danish="stort",
+                    meaning="big",
+                    sure=True,
+                    options=[],
+                    tip=None,
+                    better_meaning=None,
+                ),
+                PageLine(
+                    written="stoit",
+                    danish="stolt",
+                    meaning="proud",
+                    sure=False,
+                    options=["stolt", "stort"],
+                    tip=None,
+                    better_meaning=None,
+                ),
+                PageLine(
+                    written="stor",
+                    danish="stor",
+                    meaning="tall",
+                    sure=True,
+                    options=[],
+                    tip="stor means big; tall is høj",
+                    better_meaning="big",
+                ),
+            ]
+        )
 
     async def look_up(self, text: str) -> Entry:
         self.lookups.append(text)
-        word = text.split(" — ")[0].strip().lower()
+        word = text.splitlines()[0].split(" — ")[0].strip().lower()
         return self.entries[word]
 
     async def correct(self, entry: Entry, correction: str) -> Correction:
@@ -68,6 +101,12 @@ class FakeDictionary:
 
     async def check(self) -> str:
         return "fake-model"
+
+    async def read_page(
+        self, *, image: bytes | None = None, image_type: ImageType = "image/jpeg", text: str = ""
+    ) -> PageReading:
+        self.pages.append(image if image is not None else text)
+        return self.reading
 
 
 class FakeTelegram(BaseRequest):
@@ -97,7 +136,12 @@ class FakeTelegram(BaseRequest):
         api_method = url.rsplit("/", 1)[-1]
         parameters = request_data.parameters if request_data else {}
         result: Any
-        if api_method == "getMe":
+        if "/file/" in url:
+            return 200, b"fake image"
+        if api_method == "getFile":
+            self.calls.append((api_method, parameters))
+            result = {"file_id": "f1", "file_unique_id": "u1", "file_path": "photos/page.jpg"}
+        elif api_method == "getMe":
             self.connected = True
             result = {"id": 1, "is_bot": True, "first_name": "Bot", "username": "test_bot"}
         elif api_method == "sendMessage":

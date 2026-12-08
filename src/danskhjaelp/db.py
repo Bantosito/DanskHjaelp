@@ -8,7 +8,11 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 class Base(DeclarativeBase):
-    type_annotation_map = {dict[str, Any]: JSONB, list[str]: JSONB}
+    type_annotation_map = {
+        dict[str, Any]: JSONB,
+        list[str]: JSONB,
+        list[dict[str, Any]]: JSONB,
+    }
 
 
 class Item(Base):
@@ -64,6 +68,9 @@ class Document(Base):
     file_path: Mapped[str | None] = mapped_column(Text)
     source: Mapped[str | None] = mapped_column(Text)
     tags: Mapped[list[str]] = mapped_column(default=list)
+    # A lesson page while it's being checked: checking -> importing -> done.
+    status: Mapped[str | None] = mapped_column(String(20))
+    lines: Mapped[list[dict[str, Any]] | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -87,6 +94,8 @@ class ItemSource(Base):
     item_id: Mapped[int] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"))
     document_id: Mapped[int] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
     chunk_id: Mapped[int | None] = mapped_column(ForeignKey("chunks.id", ondelete="SET NULL"))
+    # My own meaning as I wrote it on the page, in any language.
+    note: Mapped[str | None] = mapped_column(Text)
 
 
 def make_sessions(engine: AsyncEngine) -> async_sessionmaker:  # type: ignore[type-arg]

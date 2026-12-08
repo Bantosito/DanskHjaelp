@@ -1,10 +1,15 @@
 """The Claude-backed dictionary: explains Danish words and turns them into structured entries."""
 
+import base64
 import json
 from typing import Literal, Protocol
 
 import anthropic
-from anthropic.types.beta import BetaOutputConfigParam
+from anthropic.types.beta import (
+    BetaContentBlockParam,
+    BetaOutputConfigParam,
+    BetaUserMessageParam,
+)
 from pydantic import BaseModel, ConfigDict
 
 PartOfSpeech = Literal[
@@ -48,6 +53,27 @@ class Correction(BaseModel):
     entry: Entry
 
 
+class PageLine(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    written: str
+    danish: str
+    meaning: str | None
+    sure: bool
+    options: list[str]
+    tip: str | None
+    better_meaning: str | None
+
+
+class PageReading(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    lines: list[PageLine]
+
+
+ImageType = Literal["image/jpeg", "image/png", "image/gif", "image/webp"]
+
+
 class DictionaryError(Exception):
     """The dictionary couldn't produce an answer. The message is safe to log, not to show."""
 
@@ -59,6 +85,12 @@ class Dictionary(Protocol):
 
     async def explain_in_english(self, entry: Entry) -> str: ...
 
+    async def read_page(
+        self, *, image: bytes | None = None, image_type: ImageType = "image/jpeg", text: str = ""
+    ) -> PageReading:
+        """Turn a photo of a word list, or a typed list, into checked lines."""
+        ...
+
     async def check(self) -> str:
         """Confirm the model can be reached, without paying for a request. Returns the model."""
         ...
@@ -68,8 +100,9 @@ SYSTEM = """You are the dictionary inside DanskHjælp, a Danish learning bot. Th
 at intermediate level (lavere mellemniveau) who knows English.
 
 The user message is a lookup: a Danish word or phrase in any inflected form, or an English word or \
-phrase to translate into Danish. It may be followed by the sentence where the learner met it; use \
-that sentence to choose the right meaning.
+phrase to translate into Danish. It may be followed by the sentence where the learner met it, or by \
+the learner's own note on its meaning (in any language); use either to choose the right meaning, \
+but don't copy a mistake from the note.
 
 Return one entry for the Danish headword:
 - lemma: the dictionary form (stort → stor, købte → købe, huset → hus). For a phrase, its usual form.
@@ -104,6 +137,33 @@ means, how it is used, any grammar that trips learners up (gender, irregular for
 and how it differs from words it is confused with. Plain text only, no markdown."""
 
 
+READ = """You read word lists inside DanskHjælp, a Danish learning bot. The learner is an adult at \
+intermediate level who knows English.
+
+The learner sends their own word list from a Danish lesson: a photo of a handwritten page, \
+or typed text. Each line is usually a Danish word or phrase, a dash, and the learner's own meaning \
+in English or another language. Some lines have no meaning, are unfinished, or have crossed-out parts.
+
+Return every line that holds a Danish word or phrase, in page order. Skip headings, dates, \
+crossed-out text and empty lines. For each line:
+- written: the Danish exactly as you read it, misspellings included.
+- danish: the Danish the learner meant, spelled correctly and ready to look up. Keep "at" before \
+verbs, "en"/"et" before nouns and whole phrases as written ("at gå op i", "en bekendt"). Keep the \
+form on the page ("hejser" stays "hejser"); the dictionary finds the base form later.
+- meaning: the learner's meaning as written, in its own language, or null if there is none.
+- sure: true only when the handwriting is clear and "danish" is a real Danish word or phrase that \
+matches what is written. False when you had to guess a letter, corrected the spelling to a word \
+that differs a lot, or the line is unfinished (like "kap..."). Typed text is clear by definition, \
+so it is unsure only for a misspelling or an unfinished line. An inflected form is not a reason \
+to be unsure.
+- options: when not sure, up to three likely Danish readings, best first; "danish" must be the \
+first. Empty when sure.
+- tip: when the learner's meaning is wrong or clearly imprecise, one short English sentence saying \
+what the Danish means, like "måder means ways; reasons is grunde". Null when the meaning is fine \
+or missing. Don't nitpick near-synonyms.
+- better_meaning: with a tip, the corrected meaning in the learner's language. Otherwise null."""
+
+
 class ClaudeDictionary:
     def __init__(
         self,
@@ -118,6 +178,22 @@ class ClaudeDictionary:
 
     async def look_up(self, text: str) -> Entry:
         return await self._parse(text, Entry)
+
+    async def read_page(
+        self, *, image: bytes | None = None, image_type: ImageType = "image/jpeg", text: str = ""
+    ) -> PageReading:
+        content: list[BetaContentBlockParam] = []
+        if image is not None:
+            data = base64.standard_b64encode(image).decode()
+            content.append(
+                {
+                    "type": "image",
+                    "source": {"type": "base64", "media_type": image_type, "data": data},
+                }
+            )
+        content.append({"type": "text", "text": text or "Read this page."})
+        # A full page can hold 40 lines, each with several fields.
+        return await self._parse(content, PageReading, system=READ, max_tokens=16000)
 
     async def check(self) -> str:
         # Reading the model's details is free and fails the same way a lookup would on a bad key.
@@ -147,17 +223,23 @@ class ClaudeDictionary:
             raise DictionaryError(f"no explanation returned (stop reason {response.stop_reason})")
         return text
 
-    async def _parse[T: BaseModel](self, message: str, output: type[T]) -> T:
+    async def _parse[T: BaseModel](
+        self,
+        message: str | list[BetaContentBlockParam],
+        output: type[T],
+        system: str = SYSTEM,
+        max_tokens: int = 4000,
+    ) -> T:
         response = await self._client.beta.messages.parse(
             model=self._model,
-            max_tokens=4000,
-            system=SYSTEM,
+            max_tokens=max_tokens,
+            system=system,
             output_config=self._output_config,
             output_format=output,
             # If the model declines, the API retries on a fallback model in the same call.
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",
-            messages=[{"role": "user", "content": message}],
+            messages=[BetaUserMessageParam(role="user", content=message)],
         )
         if response.stop_reason == "refusal":
             raise DictionaryError("the model declined this lookup")

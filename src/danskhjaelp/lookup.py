@@ -1,12 +1,14 @@
 """Lookups: answer from the database when the word is known, otherwise ask the dictionary."""
 
+import asyncio
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from danskhjaelp.db import Item, Lookup
+from danskhjaelp.db import Item, ItemSource, Lookup
 from danskhjaelp.dictionary import Dictionary, Entry
 
 MAX_LOOKUP_LENGTH = 300
@@ -152,3 +154,91 @@ async def correct(
         item.verified = True
     await session.commit()
     return item, result.note_da, result.accepted
+
+
+@dataclass
+class ImportedWord:
+    item: Item
+    new: bool
+
+
+@dataclass
+class ImportResult:
+    words: list[ImportedWord]
+    failed: list[str]
+
+    @property
+    def new(self) -> int:
+        return sum(word.new for word in self.words)
+
+    @property
+    def known(self) -> int:
+        return len(self.words) - self.new
+
+
+async def import_lines(
+    sessions: async_sessionmaker[AsyncSession],
+    dictionary: Dictionary,
+    document_id: int,
+    lines: list[tuple[str, str | None]],
+    on_error: Callable[[BaseException, str], object] | None = None,
+    concurrency: int = 6,
+) -> ImportResult:
+    """Save a lesson's words: known ones from the database, new ones from the dictionary.
+
+    The dictionary is asked a few words at a time, and nothing is written until every answer is
+    in, so two lines with the same base form can't race each other into duplicate items.
+    """
+    async with sessions() as session:
+        known = [await find_known(session, parse_query(danish)[0]) for danish, _ in lines]
+
+    limit = asyncio.Semaphore(concurrency)
+
+    async def ask(danish: str, meaning: str | None) -> Entry | None:
+        text = danish if meaning is None else f"{danish}\nThe learner's note: {meaning}"
+        async with limit:
+            try:
+                return await dictionary.look_up(text)
+            except Exception as error:
+                if on_error is None:
+                    raise
+                on_error(error, f"import {danish!r}")
+                return None
+
+    entries = await asyncio.gather(
+        *(
+            ask(danish, meaning)
+            for (danish, meaning), item in zip(lines, known, strict=True)
+            if item is None
+        )
+    )
+    answers = iter(entries)
+
+    words: list[ImportedWord] = []
+    failed: list[str] = []
+    seen: set[int] = set()
+    async with sessions() as session:
+        for (danish, meaning), found in zip(lines, known, strict=True):
+            if found is not None:
+                item = await session.get(Item, found.id)
+                is_new = False
+            else:
+                entry = next(answers)
+                if entry is None:
+                    failed.append(danish)
+                    continue
+                existing = await session.scalar(
+                    select(Item.id).where(
+                        Item.lemma == entry.lemma, Item.part_of_speech == entry.part_of_speech
+                    )
+                )
+                item = await save_entry(session, entry)
+                await session.flush()
+                is_new = existing is None
+            if item is None or item.id in seen:
+                continue
+            seen.add(item.id)
+            session.add(ItemSource(item_id=item.id, document_id=document_id, note=meaning))
+            words.append(ImportedWord(item, is_new))
+        await session.commit()
+    return ImportResult(words, failed)
