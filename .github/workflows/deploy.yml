@@ -10,6 +10,7 @@ permissions:
   id-token: write
 
 # Two deploys must never change the same environment at once.
+# There is one environment (dev): I am the only user, so a prod approval step only blocked deploys.
 concurrency:
   group: deploy
   cancel-in-progress: false
@@ -52,7 +53,7 @@ jobs:
           docker build --build-arg APP_VERSION="$GITHUB_SHA" \
             -t "$registry/danskhjaelp:$GITHUB_SHA" "$GITHUB_WORKSPACE"
           docker push "$registry/danskhjaelp:$GITHUB_SHA"
-          # Pinned by digest, so prod runs exactly the image dev tested.
+          # Pinned by digest, so the app runs exactly the image that was built.
           digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$registry/danskhjaelp:$GITHUB_SHA")
           echo "image=$digest" >> "$GITHUB_OUTPUT"
 
@@ -77,24 +78,3 @@ jobs:
           environment: dev
           image: ${{ needs.build.outputs.image }}
 
-  # The prod environment requires my approval in GitHub, so this job waits here.
-  deploy-prod:
-    needs: [build, deploy-dev]
-    runs-on: ubuntu-latest
-    environment: prod
-    env:
-      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_wrapper: false
-      - uses: azure/login@v2
-        with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - uses: ./.github/actions/deploy-app
-        with:
-          environment: prod
-          image: ${{ needs.build.outputs.image }}
