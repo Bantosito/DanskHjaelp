@@ -126,7 +126,10 @@ def summary(document: Document, result: lookup.ImportResult) -> tuple[str, Inlin
         text += f"\n⚠️ Tjek i ordbogen: {escape(', '.join(doubtful))}"
     if result.failed:
         text += f"\n❌ Kunne ikke slås op: {escape(', '.join(result.failed))}"
-    return text, InlineKeyboardMarkup([[button("📋 Se listen", document.id, "list")]])
+    row = [button("📋 Se listen", document.id, "list")]
+    if result.words:
+        row.append(InlineKeyboardButton("🎯 Øv lektionen", callback_data=f"q:lesson:{document.id}"))
+    return text, InlineKeyboardMarkup([row])
 
 
 async def start(

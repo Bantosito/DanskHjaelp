@@ -97,6 +97,14 @@ up in parallel with my own meaning as context. The lesson is saved as a `documen
   - Free sentence writing, graded by Claude in Danish
 - **Scheduling:** FSRS per card. Each item has several cards (meaning, gender, each tricky form), so I can know *stor* but still be drilled on *store*.
 
+**Built (M2a): `/quiz`.** A round of up to 8 tasks: words I've seen before first (most overdue
+first), then up to 4 new ones, one card per word. Cards: `meaning` (DA → EN, tap one of 4),
+`recall` (EN → DA, typed), `gender` (en/et, tap) and `gap` (a form missing from the word's own
+example, typed). Typed answers forgive a one-letter typo ("almost": rated Hard, not Again). A
+lesson summary has a 🎯 *Øv lektionen* button for a warm-up with just that lesson's words.
+Tasks come from saved data and are checked by code, so quizzes make no model calls. The running
+quiz is kept in the `quizzes` table, because the app scales to zero between taps.
+
 ### 4. Ask my materials (phase 2)
 *"Hvad skrev jeg om inversion?"* → finds my own notebook page. Hybrid search: exact (Postgres full-text search with its `danish` configuration, best for Danish word forms) + semantic (pgvector, best for questions).
 
@@ -165,8 +173,9 @@ Lookups use `claude-opus-5-5` at low effort by default. Two settings change it p
 | Table | Purpose | Key fields |
 |---|---|---|
 | `items` | One learnable thing (word, phrase, rule) | `lemma`, `pos`, `gender`, `forms` (JSONB), `meaning_da`, `meaning_en`, `example`, `notes`, `status` (`set` → `lærer` → `kan`, or `ignoreret`), `verified` |
-| `cards` | One quizzable aspect of an item | `item_id`, `task_type` (meaning, gender, form:t, form:e, …), FSRS state, `due` |
-| `reviews` | Every answer I give | `card_id`, `ts`, `grade`, `answer`, `response_ms`, `used_english` |
+| `cards` | One quizzable aspect of an item | `item_id`, `kind` (meaning, recall, gender, gap), FSRS state, `due` |
+| `reviews` | Every answer I give | `card_id`, `created_at`, `rating`, `correct`, `answer`, `response_ms` |
+| `quizzes` | The round in progress | `card_ids`, `position`, `score`, `status`, `current` (the task on screen) |
 | `lookups` | Every lookup | `item_id`, `ts`, `query` (exact form sent), `context_sentence`, `direction` (DA→EN / EN→DA), `used_english` |
 
 ### Materials

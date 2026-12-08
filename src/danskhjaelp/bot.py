@@ -17,7 +17,7 @@ from telegram.ext import (
 )
 from telegram.request import BaseRequest
 
-from danskhjaelp import lesson, lookup
+from danskhjaelp import lesson, lookup, quiz
 from danskhjaelp.cards import card_buttons, render_card
 from danskhjaelp.chat import UNAVAILABLE, Context, Services, reply, services, with_ref
 from danskhjaelp.dictionary import DictionaryError
@@ -30,7 +30,9 @@ __all__ = ["GREETING", "Services", "build_bot"]
 GREETING = (
     "Hej! Jeg er DanskHjælp. Send mig et ord, så forklarer jeg det og gemmer det til dig.\n\n"
     'Tip: send ordet med sætningen, du så det i, fx: stort — "Det var et stort problem"\n\n'
-    "📸 Efter en lektion: send et foto af din ordliste, eller indsæt listen med ét ord pr. linje."
+    "📸 Efter en lektion: send et foto af din ordliste, "
+    "eller indsæt listen med ét ord pr. linje.\n\n"
+    "🎯 /quiz: øv de ord, du har gemt."
 )
 FAILED = "⚠️ Noget gik galt."
 TOO_LONG = "Det er lidt langt. Send ét ord eller udtryk ad gangen (længere tekster kommer senere)."
@@ -87,6 +89,8 @@ async def on_text(update: Update, context: Context) -> None:
     writing = user_data.pop(lesson.WRITE_KEY, None)
     if writing is not None:
         await lesson.on_written(update, context, *writing)
+        return
+    if await quiz.on_typed(update, context):
         return
     if lesson.is_list(message.text):
         await lesson.start(update, context, text=message.text)
@@ -201,9 +205,11 @@ def build_bot(
     bot.add_handler(TypeHandler(Update, only_me), group=-1)
     bot.add_handler(CommandHandler("start", start))
     bot.add_handler(CommandHandler("status", status))
+    bot.add_handler(CommandHandler("quiz", quiz.command))
     bot.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))
     bot.add_handler(MessageHandler(filters.PHOTO | filters.Document.IMAGE, lesson.on_photo))
     bot.add_handler(CallbackQueryHandler(lesson.on_button, pattern=r"^les:"))
+    bot.add_handler(CallbackQueryHandler(quiz.on_button, pattern=r"^q:"))
     bot.add_handler(CallbackQueryHandler(on_button, pattern=r"^(en|fix|ignore):"))
     bot.add_error_handler(on_error)
     return bot

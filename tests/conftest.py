@@ -12,7 +12,7 @@ from danskhjaelp.dictionary import Correction, Entry, ImageType, PageLine, PageR
 from danskhjaelp.release import run_migrations
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
-TABLES = "item_sources, chunks, documents, lookups, items"
+TABLES = "quizzes, reviews, cards, item_sources, chunks, documents, lookups, items"
 
 STOR = Entry(
     lemma="stor",
