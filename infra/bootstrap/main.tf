@@ -1,9 +1,11 @@
 data "azurerm_client_config" "current" {}
 data "azurerm_subscription" "current" {}
 
+# One environment: I'm the only user, so dev is the real bot. Adding "prod" to both sets brings
+# back a second resource group and deploy identity.
 locals {
-  environments = toset(["dev", "prod"])
-  stacks       = toset(["shared", "dev", "prod"])
+  environments = toset(["dev"])
+  stacks       = toset(["shared", "dev"])
 }
 
 resource "azurerm_resource_group" "state" {
@@ -181,7 +183,7 @@ resource "azurerm_role_assignment" "me_secrets" {
   principal_id         = data.azurerm_client_config.current.object_id
 }
 
-# Images are built once and promoted, so only the first stage needs to push them.
+# The dev deploy builds and pushes the images.
 resource "azurerm_role_assignment" "dev_image_push" {
   scope                = azurerm_resource_group.stack["shared"].id
   role_definition_name = "AcrPush"

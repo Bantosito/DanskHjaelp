@@ -3,8 +3,8 @@ variable "environment" {
   type        = string
 
   validation {
-    condition     = contains(["dev", "prod"], var.environment)
-    error_message = "Environment must be dev or prod."
+    condition     = contains(["dev"], var.environment)
+    error_message = "Environment must be dev (prod was removed in Dec 2026)."
   }
 }
 
@@ -26,7 +26,7 @@ variable "state_storage_account" {
 }
 
 variable "database_host" {
-  description = "Direct (not pooled) host of the Neon Postgres project. Not secret. Dev and prod are separate databases on it."
+  description = "Direct (not pooled) host of the Neon Postgres project. Not secret. The app uses the danskhjaelp_<environment> database on it."
   type        = string
   default     = "ep-rapid-mountain-bgg28cdm.c-9.eu-central-1.aws.neon.tech"
 }
