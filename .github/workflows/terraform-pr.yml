@@ -77,7 +77,7 @@ jobs:
           # The app stacks read the shared stack's outputs, so they wait until it has been applied.
           # `init` creates an empty state file, so check for outputs, not for the file.
           if [ "$(terraform -chdir=infra/shared output -json)" != "{}" ]; then
-            for environment in dev prod; do
+            for environment in dev; do
               rm -rf infra/app/.terraform
               terraform -chdir=infra/app init -input=false -backend-config=../backend.hcl \
                 -backend-config="key=app-$environment.tfstate"

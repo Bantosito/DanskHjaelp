@@ -145,9 +145,9 @@ The messaging layer is kept thin, so a WhatsApp adapter can be added later witho
 
 ### Environments and delivery
 
-- **dev** and **prod** use the same Terraform with different variables, a separate Telegram bot each, and separate databases on one shared Postgres server.
+- **One environment, dev.** I am the only user, so dev is the real bot. The Terraform still takes an environment name, so a prod can be added back when others use it.
 - **On every PR:** lint, types and tests; Terraform `fmt`, `validate`, tflint, security scan, and a `plan` posted to the PR.
-- **On merge to `main`:** build the image → deploy to dev → migrate → smoke test → **wait for approval** → same image to prod.
+- **On merge to `main`:** build the image → deploy to dev → migrate → smoke test.
 
 ### How this project is built
 
@@ -197,7 +197,7 @@ Lookups use `claude-opus-5-5` at low effort by default. Two settings change it p
 External prerequisites:
 1. **Azure subscription** and the `az` CLI.
 2. **GitHub account** and the `gh` CLI.
-3. **Two Telegram bot tokens** (dev and prod), from [@BotFather](https://t.me/BotFather).
+3. **A Telegram bot token**, from [@BotFather](https://t.me/BotFather).
 4. **Anthropic API key** (from M1), from [console.anthropic.com](https://console.anthropic.com).
 
 In Azure, secrets live in Key Vault and are set directly with the `az` CLI. For local development they go in a `.env` file, which is **never committed**. Run commands are added as each part lands.
@@ -239,5 +239,6 @@ WhatsApp was considered: messages are free inside the 24-hour window after I las
 | Postgres + pgvector over SQLite | SQLite locking is reported to fail on Azure Files. Postgres also has Danish full-text search and keeps vectors in the same database |
 | GitHub Actions + OIDC | Free at this size, widely used, and no long-lived Azure secrets |
 | Dev + prod with one Postgres server | Real promotion practice, at a lower cost than two servers |
+| Dropped prod (Dec 2026) | One user, and a waiting prod approval held the deploy lock and blocked every dev deploy |
 | FSRS over custom intervals | State-of-the-art, used by Anki, maintained Python package |
 | Danish-first UI | Immersion, with English available on demand and logged as a signal |
