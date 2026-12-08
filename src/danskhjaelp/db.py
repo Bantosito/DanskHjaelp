@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ForeignKey, String, Text, UniqueConstraint, func
+from sqlalchemy import DateTime, ForeignKey, SmallInteger, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -11,6 +11,7 @@ class Base(DeclarativeBase):
     type_annotation_map = {
         dict[str, Any]: JSONB,
         list[str]: JSONB,
+        list[int]: JSONB,
         list[dict[str, Any]]: JSONB,
     }
 
@@ -96,6 +97,58 @@ class ItemSource(Base):
     chunk_id: Mapped[int | None] = mapped_column(ForeignKey("chunks.id", ondelete="SET NULL"))
     # My own meaning as I wrote it on the page, in any language.
     note: Mapped[str | None] = mapped_column(Text)
+
+
+class Card(Base):
+    """One quizzable aspect of an item (its meaning, its gender, a form), scheduled by FSRS."""
+
+    __tablename__ = "cards"
+    __table_args__ = (UniqueConstraint("item_id", "kind"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    item_id: Mapped[int] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"))
+    # meaning (DA -> EN, tap), recall (EN -> DA, typed), gender (en/et, tap), gap (typed form)
+    kind: Mapped[str] = mapped_column(String(30))
+    state: Mapped[int] = mapped_column(SmallInteger)
+    step: Mapped[int | None] = mapped_column(SmallInteger)
+    stability: Mapped[float | None]
+    difficulty: Mapped[float | None]
+    due: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_review: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    item: Mapped[Item] = relationship()
+
+
+class Review(Base):
+    """Every answer I give, so progress and weak spots can be shown later."""
+
+    __tablename__ = "reviews"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    card_id: Mapped[int] = mapped_column(ForeignKey("cards.id", ondelete="CASCADE"))
+    rating: Mapped[int] = mapped_column(SmallInteger)
+    correct: Mapped[bool]
+    answer: Mapped[str | None] = mapped_column(Text)
+    response_ms: Mapped[int | None]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Quiz(Base):
+    """The quiz in progress. Kept in the database, because the app scales to zero between taps."""
+
+    __tablename__ = "quizzes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str | None] = mapped_column(String(100))
+    card_ids: Mapped[list[int]]
+    position: Mapped[int] = mapped_column(default=0)
+    score: Mapped[int] = mapped_column(default=0)
+    # active -> done
+    status: Mapped[str] = mapped_column(String(20))
+    # The task on screen: what was asked and what counts as right.
+    current: Mapped[dict[str, Any] | None]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 def make_sessions(engine: AsyncEngine) -> async_sessionmaker:  # type: ignore[type-arg]

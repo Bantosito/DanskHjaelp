@@ -129,3 +129,18 @@ def test_photo_is_read_as_a_page(
     db_client.post("/telegram/webhook", json=update, headers=HEADERS)
     assert dictionary.pages == [b"fake image"]
     assert "jeg læste 3 linjer" in telegram.sent[-1]["text"]
+
+
+@pytest.mark.db
+def test_lesson_warm_up_quizzes_its_words(
+    db_client: TestClient, telegram: FakeTelegram, dictionary: FakeDictionary
+) -> None:
+    dictionary.reading.lines[2].tip = None
+    db_client.post("/telegram/webhook", json=message_from(ME, PAGE), headers=HEADERS)
+    tap(db_client, "les:1:trust")
+    summary = telegram.calls[-1][1]
+    assert buttons(summary) == ["les:1:list", "q:lesson:1"]
+    tap(db_client, "q:lesson:1")
+    warm_up = telegram.sent[-1]["text"]
+    assert "🎯 1/2 · Lektion" in warm_up
+    assert "Hvad betyder" in warm_up
