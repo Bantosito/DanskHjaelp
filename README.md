@@ -9,6 +9,14 @@ It is my go-to Danish translator **and** a spaced-repetition tutor in one: every
 - **Platform:** iPhone (Telegram + iOS Shortcuts), backend in Python on Azure
 - **Second goal:** a hands-on project for learning Azure, Terraform and CI/CD
 
+<table>
+  <tr>
+    <td align="center" width="33%"><a href="#1-lookup-translator"><img src="docs/images/lookup.jpg" alt="Telegram chat: the bot answers the word 'Forsøger' with a card for forsøge (vb.): its forms, a Danish and English meaning, an example and a 'Pas på' tip, plus Mere på engelsk, Ret and Lær ikke buttons" width="260"></a><br><sub><b>Lookup:</b> send a word in any form, get an answer card. Saved and scheduled automatically.</sub></td>
+    <td align="center" width="33%"><a href="#2-material-intake-scans-book-pages-notes-questions"><img src="docs/images/lesson-scan.jpg" alt="Telegram chat: a photo of a handwritten word list, the bot asking for two unclear words, and 'Lektion 17. dec er gemt! 28 ord' with Se listen and Øv lektionen buttons" width="260"></a><br><sub><b>Lesson scan:</b> photograph a handwritten list, fix the words it's unsure of, and the lesson is saved.</sub></td>
+    <td align="center" width="33%"><a href="#3-quizzes-spaced-repetition"><img src="docs/images/quiz.jpg" alt="Telegram chat: a /quiz round with questions 1 to 3 of 8, two answered correctly and a multiple-choice question with a Ved ikke button" width="260"></a><br><sub><b>Quiz:</b> <code>/quiz</code> runs a round of 8 tasks built from words I've looked up.</sub></td>
+  </tr>
+</table>
+
 ---
 
 ## Core ideas
