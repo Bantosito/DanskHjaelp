@@ -10,7 +10,7 @@ Three Terraform stacks with separate state, so a bad app change can't touch the 
 
 ## Bootstrap
 
-The pipeline can't create the identities it signs in with, so this stack is applied by hand. It also switches on the Azure services the project uses (`resource_providers_to_register` in `providers.tf`) and gives me Key Vault Secrets Officer on dev and prod, so I can set the hand-managed secrets.
+The pipeline can't create the identities it signs in with, so this stack is applied by hand. It also switches on the Azure services the project uses (`resource_providers_to_register` in `providers.tf`) and gives me Key Vault Secrets Officer on dev, so I can set the hand-managed secrets.
 
 Runs against the subscription the `az` CLI points at:
 
@@ -38,7 +38,7 @@ The state storage doesn't exist yet, so bootstrap starts with local state and th
    terraform init -migrate-state -backend-config=../backend.hcl
    rm terraform.tfstate terraform.tfstate.backup
    ```
-4. Set the GitHub variables from the outputs: `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` and `AZURE_PLAN_CLIENT_ID` on the repo, and `AZURE_CLIENT_ID` on the `dev` and `prod` environments (`deploy_client_ids`).
+4. Set the GitHub variables from the outputs: `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` and `AZURE_PLAN_CLIENT_ID` on the repo, and `AZURE_CLIENT_ID` on the `dev` environment (`deploy_client_ids`).
 
 ### Later changes
 
@@ -55,7 +55,7 @@ The first deploy creates Key Vault with placeholder values for the Telegram toke
 
 ## Database
 
-Postgres runs on [Neon](https://neon.tech)'s free tier, not in Azure: Azure refused a B1ms Flexible Server for the student subscription in both Sweden Central and France Central (no capacity). One Neon project holds the `danskhjaelp_dev` and `danskhjaelp_prod` databases.
+Postgres runs on [Neon](https://neon.tech)'s free tier, not in Azure: Azure refused a B1ms Flexible Server for the student subscription in both Sweden Central and France Central (no capacity). One Neon project holds the `danskhjaelp_dev` database.
 
 - `database_host` in `app/variables.tf` is the project's host (not secret).
 - `database-admin-url` in each environment's Key Vault is the owner's connection string for that environment's database, copied from Neon's Connect dialog. The release job uses it to create the app's own limited role and run migrations; the app itself only gets that limited role.

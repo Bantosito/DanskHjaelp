@@ -3,7 +3,7 @@ description: Apply the app stack for one environment, run the release job, and s
 
 inputs:
   environment:
-    description: dev or prod
+    description: The environment to deploy (dev)
     required: true
   image:
     description: Full image reference, pinned by digest
